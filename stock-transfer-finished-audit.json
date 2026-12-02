@@ -1,0 +1,367 @@
+{
+  "summary": {
+    "tickets": 27,
+    "uniqueChassis": 26,
+    "preliminaryCandidates": 24,
+    "multipleOrders": 2,
+    "noOrder": 1
+  },
+  "records": [
+    {
+      "ticketId": "-OyBocGma3_SMHsttqBr",
+      "chassis": "SRS255035",
+      "orders": [
+        {
+          "salesOrder": "0010040972",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-OyaSkmQrI7g2Cfi7jta",
+      "chassis": "SRH256578",
+      "orders": [
+        {
+          "salesOrder": "0010048844",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-Oyerg32yKMfw-Gry322",
+      "chassis": "SRC244009",
+      "orders": [
+        {
+          "salesOrder": "0010030485",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-OypqCKQ6ZbvjA9QH7Ew",
+      "chassis": "SRC255453",
+      "orders": [
+        {
+          "salesOrder": "0010047384",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-OzFcrhZQE0iaxlk1Flw",
+      "chassis": "SRH256070",
+      "orders": [
+        {
+          "salesOrder": "0010047159",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-OzFcvVdglVY_rVHCDaK",
+      "chassis": "SRP254752",
+      "orders": [
+        {
+          "salesOrder": "0010039128",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-Ozn2f_aTmM_QScuMPDN",
+      "chassis": "LRV230222",
+      "orders": [
+        {
+          "salesOrder": "0010023740",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        },
+        {
+          "salesOrder": "0010001583",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": false
+    },
+    {
+      "ticketId": "-Ozn5vSfsMtvLdv8o8HC",
+      "chassis": "SRP253187",
+      "orders": [
+        {
+          "salesOrder": "0010032224",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-OzxMHpf9bVeYe2M_QNL",
+      "chassis": "LRT240524",
+      "orders": [
+        {
+          "salesOrder": "0010030990",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-OzxML5qK6jdOpu0xjMN",
+      "chassis": "SRC255384",
+      "orders": [
+        {
+          "salesOrder": "0010042256",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P-vIYMYWY5sGwFB-oGH",
+      "chassis": "SRC243968",
+      "orders": [
+        {
+          "salesOrder": "0010030950",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P0V6325HqzAPeOVeTG6",
+      "chassis": "SRL253010",
+      "orders": [
+        {
+          "salesOrder": "0010030913",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P0tDWDEennLjzra8Ao7",
+      "chassis": "SCR256139",
+      "orders": [],
+      "preliminaryCandidate": false
+    },
+    {
+      "ticketId": "-P1CLPb5WMIWnmvu-eK5",
+      "chassis": "SRP254875",
+      "orders": [
+        {
+          "salesOrder": "0010040065",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P1CLVLwKLAXtCom4tXj",
+      "chassis": "SRL243743",
+      "orders": [
+        {
+          "salesOrder": "0010029800",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P1lXJQrYdU4rJU6oEj0",
+      "chassis": "SRC254284",
+      "orders": [
+        {
+          "salesOrder": "0010037483",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P1l_KdviC5aygrRHmRM",
+      "chassis": "SRC243946",
+      "orders": [
+        {
+          "salesOrder": "0010030180",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P2qR_2JEJ1pp-mc43-m",
+      "chassis": "LRV230222",
+      "orders": [
+        {
+          "salesOrder": "0010023740",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        },
+        {
+          "salesOrder": "0010001583",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": false
+    },
+    {
+      "ticketId": "-P5cS-LlJN3-KqtOnZkH",
+      "chassis": "SRC255389",
+      "orders": [
+        {
+          "salesOrder": "0010042229",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P5cS3AoYDaUblZKkp6r",
+      "chassis": "SRC255589",
+      "orders": [
+        {
+          "salesOrder": "0010043469",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P5cS5jy2ZMiCzBFGhea",
+      "chassis": "SRP255490",
+      "orders": [
+        {
+          "salesOrder": "0010043384",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P5cS93_xJtoFhJtvDOB",
+      "chassis": "SRC255588",
+      "orders": [
+        {
+          "salesOrder": "0010043472",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P5cSBdAcBd7th59epd5",
+      "chassis": "SRH255074",
+      "orders": [
+        {
+          "salesOrder": "0010041147",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P5cSEOcc7C4HgnGpwf3",
+      "chassis": "SRP254362",
+      "orders": [
+        {
+          "salesOrder": "0010041917",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P5cSGsmfE2xpdPHaiN8",
+      "chassis": "SRP254366",
+      "orders": [
+        {
+          "salesOrder": "0010041919",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P5cSMvx3lTsQjxSsqcg",
+      "chassis": "SRP255233",
+      "orders": [
+        {
+          "salesOrder": "0010041685",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    },
+    {
+      "ticketId": "-P5cSP6mEHtFk0VsaGmU",
+      "chassis": "SRP255503",
+      "orders": [
+        {
+          "salesOrder": "0010043124",
+          "item": "000010",
+          "unreversedPgiAtOrderLevel": true,
+          "itemRejected": false
+        }
+      ],
+      "preliminaryCandidate": true
+    }
+  ]
+}

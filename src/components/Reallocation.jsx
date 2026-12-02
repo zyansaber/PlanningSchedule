@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend, LineChart, Line, XAxis, YAxis, CartesianGrid, BarChart, Bar } from 'recharts';
 
-import { ref, set, get, push } from 'firebase/database';
+import { ref, set, get, push, update } from 'firebase/database';
 import { collection, addDoc } from "firebase/firestore";
 import { database, firestoreDB } from '../utils/firebase';
 import { buildNzSpecMessage, isNzSpecDealer, shouldRequireNzSpecConfirmation, formatChassisWithNzSpec } from '../utils/nzSpec';
@@ -10,6 +10,12 @@ import { buildNzSpecMessage, isNzSpecDealer, shouldRequireNzSpecConfirmation, fo
 const chartColors = ['#2563eb','#16a34a','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#10b981','#f97316','#64748b','#d946ef'];
 const buildStockReservationKey = (chassis) => String(chassis || '').trim().toUpperCase().replace(/[.#$\/\[\]]/g, '_');
 const getVanStatus = (van) => van?.['Regent Production'] || van?.['Regent Production Status'] || van?.status || '';
+// Requests carrying this issue are removed automatically (see the auto-delete effect); every request has a Delete button.
+const DISPATCH_ISSUE = 'Dispatched Status Issue';
+const sameDealerName = (a, b) => String(a || '').trim().toLowerCase() !== '' && String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+const cleanName = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+// The van has left: "Finished" in the schedule, "Dispatched" in the campervan schedule.
+const isDispatchedStatus = (status) => ['finished', 'dispatched'].includes(String(status || '').trim().toLowerCase());
 
 const Reallocation = ({ data }) => {
   const [reallocationRows, setReallocationRows] = useState([{
@@ -32,7 +38,13 @@ const Reallocation = ({ data }) => {
   const [manualRows, setManualRows] = useState([{ id: 1, chassisNumber: '', originalDealer: '', reallocatedTo: '', nzSpecConfirmation: '' }]);
   const [trendFilter, setTrendFilter] = useState('all'); // 'all' | 'snowy'
   const [campervanScheduleRows, setCampervanScheduleRows] = useState([]);
+  const [campervanScheduleLoaded, setCampervanScheduleLoaded] = useState(false); // true once that read has finished (also when empty or failed)
   const [stockReservations, setStockReservations] = useState({});
+  // Requests table: feedback line, the row being deleted and the customer names being typed (not saved yet).
+  const [requestsMessage, setRequestsMessage] = useState('');
+  const [deletingKey, setDeletingKey] = useState('');
+  const [customerDrafts, setCustomerDrafts] = useState({}); // { [chassis/requestId]: text }
+  const [savingCustomerKey, setSavingCustomerKey] = useState('');
   // ====== Charts Data (Snowy Stock not finished + Prefix distribution + 10-week trend) ======
   const getPrefix = (ch) => {
     if (!ch) return 'UNK';
@@ -150,6 +162,67 @@ const Reallocation = ({ data }) => {
     return acc;
   }, {});
   
+  // Customer shown for a request: the name kept on the request, else the schedule's current customer.
+  const scheduleCustomers = useMemo(() => {
+    const map = {};
+    (data || []).forEach((item) => {
+      if (item?.Chassis) map[String(item.Chassis).toLowerCase()] = item.Customer || '';
+    });
+    campervanScheduleRows.forEach((item) => {
+      const key = String(item?.chassisNumber || '').toLowerCase();
+      if (key && !map[key]) map[key] = item.customer || '';
+    });
+    return map;
+  }, [data, campervanScheduleRows]);
+  const customerOf = (request) => cleanName(request.customer) || cleanName(scheduleCustomers[(request.chassisNumber || '').toLowerCase()]);
+
+  // The van of a request as the schedule has it now (dealer and production status).
+  const scheduleVans = useMemo(() => {
+    const map = {};
+    (data || []).forEach((item) => {
+      if (item?.Chassis) map[String(item.Chassis).toLowerCase()] = { dealer: item.Dealer || '', status: getVanStatus(item) };
+    });
+    campervanScheduleRows.forEach((item) => {
+      const key = String(item?.chassisNumber || '').toLowerCase();
+      if (key && !map[key]) map[key] = { dealer: item.dealer || '', status: item.regentProduction || '' };
+    });
+    return map;
+  }, [data, campervanScheduleRows]);
+
+  // A request is the van's current reallocation when it is the newest request of a van that is not dispatched yet
+  // and the schedule already shows the van at the requested dealer. Deleting it would hand the van back to its
+  // previous request, so it is never deleted automatically.
+  const isCurrentReallocation = (request) => {
+    const key = (request.chassisNumber || '').toLowerCase();
+    const van = scheduleVans[key];
+    if (!van || isDispatchedStatus(van.status)) return false;
+    const newest = reallocationRequests.find((item) => (item.chassisNumber || '').toLowerCase() === key);
+    return newest?.id === request.id && sameDealerName(van.dealer, request.reallocatedTo);
+  };
+
+  // Requests marked "Dispatched Status Issue" are deleted automatically, once the schedule and the campervan schedule
+  // are loaded (they are needed to tell whether a marked request is still the van's current reallocation — those are
+  // left for a person to delete).
+  const autoDeleteChecked = useRef(false);
+  useEffect(() => {
+    if (autoDeleteChecked.current || !campervanScheduleLoaded || !data || data.length === 0 || reallocationRequests.length === 0) return;
+    autoDeleteChecked.current = true;
+    const marked = reallocationRequests.filter((request) => request.issue?.type === DISPATCH_ISSUE);
+    const removable = marked.filter((request) => !isCurrentReallocation(request));
+    if (removable.length === 0) return;
+    (async () => {
+      try {
+        const { logged } = await deleteRequests(removable, DISPATCH_ISSUE);
+        const gone = new Set(removable.map((request) => requestKey(request)));
+        setReallocationRequests((requests) => requests.filter((item) => !gone.has(requestKey(item))));
+        const kept = marked.length - removable.length;
+        setRequestsMessage(`${removable.length} request(s) marked "${DISPATCH_ISSUE}" were deleted automatically.${kept ? ` ${kept} marked request(s) are still the van's current reallocation and were left for you to delete.` : ''}${logged ? '' : ' The deletion log could not be saved.'}`);
+      } catch (error) {
+        console.error('Error deleting dispatch-issue requests:', error);
+      }
+    })();
+  }, [data, reallocationRequests, scheduleVans, campervanScheduleLoaded]);
+
   const dealerEntries = Object.entries(stats.dealerStats || {}).map(([dealer, counts]) => ({
     dealer,
     counts,
@@ -234,6 +307,8 @@ const repetitionBadgeStyles = {
         setCampervanScheduleRows(parsedRows);
       } catch (error) {
         console.error('Error loading campervan schedule:', error);
+      } finally {
+        setCampervanScheduleLoaded(true);
       }
     };
 
@@ -285,6 +360,8 @@ const repetitionBadgeStyles = {
          );
         
         setReallocationRequests(sortedRequests);
+      } else {
+        setReallocationRequests([]);
       }
     } catch (error) {
       console.error('Error loading reallocation requests:', error);
@@ -639,32 +716,86 @@ const repetitionBadgeStyles = {
   };
 
 
-  const handleIssueUpdate = async (chassisNumber, issueType, requestId) => {
+  const requestKey = (request) => `${request.chassisNumber}/${request.id}`;
+
+  // Remove requests from /reallocation. A copy of each goes to /reallocationDeleted/<chassis>/<id> with the time and
+  // the reason, so the Planning Orderdesk (转配核对) can show that the request was deleted. One atomic update.
+  const deleteRequests = async (requests, reason) => {
+    const deletedAt = getMelbourneTime();
+    const deletedAtIso = new Date().toISOString();
+    const removals = {};
+    const updates = {};
+    requests.forEach((request) => {
+      const { id, chassisNumber, ...record } = request;
+      removals[`reallocation/${chassisNumber}/${id}`] = null;
+      updates[`reallocationDeleted/${chassisNumber}/${id}`] = { ...record, deletedAt, deletedAtIso, deleteReason: reason };
+    });
     try {
-
-      const issueRef = ref(database, `reallocation/${chassisNumber}/${requestId}/issue`);
-
-      await set(issueRef, {
-        type: issueType,
-        timestamp: getMelbourneTime()
-      });
-
-      // Queue completion email in Firestore
-      await addDoc(collection(firestoreDB, "reallocation_mail"), {
-        to: ["planning@regentrv.com.au","Ryan.Hogan@regentrv.com.au", "accounts.receivable@regentrv.com.au", "michaele@regentrv.com.au","karena@regentrv.com.au"],
-        message: {
-          subject: `New Issue: Chassis ${chassisNumber}`,
-          html: `Chassis number <strong>${chassisNumber}</strong> has been marked as <strong>${issueType}</strong>.`,
-        },
-      });
-
-      console.log(`✅ Queued completion email for chassis ${chassisNumber}`);
-      
-      await loadReallocationRequests();
-      setGlobalMessage(`Issue "${issueType}" recorded for ${chassisNumber}`);
+      await update(ref(database), { ...removals, ...updates });
+      return { logged: true };
     } catch (error) {
-      console.error('Error updating issue:', error);
-      setGlobalMessage('Error recording issue. Please try again.');
+      // The copy may be refused by the database rules; the delete itself must still work.
+      console.error('Could not save the deletion log, deleting without it:', error);
+      await update(ref(database), removals);
+      return { logged: false };
+    }
+  };
+
+  const handleDeleteRequest = async (request) => {
+    const label = `${request.chassisNumber}: ${request.originalDealer || 'Unknown'} → ${request.reallocatedTo}`;
+    const key = requestKey(request);
+    const sameChassis = reallocationRequests.filter((item) => (item.chassisNumber || '').toLowerCase() === (request.chassisNumber || '').toLowerCase());
+    const previous = sameChassis[0] && requestKey(sameChassis[0]) === key ? sameChassis[1] : null;
+    const consequence = previous
+      ? `This is the latest request of this chassis. After deleting, the previous request becomes the current one:\n${previous.originalDealer || 'Unknown'} → ${previous.reallocatedTo} (${previous.submitTime || ''}).`
+      : 'It is removed from every list that uses reallocations.';
+    if (!window.confirm(`Delete this reallocation request?\n\n${label}\nSubmitted ${request.submitTime || ''}\n\n${consequence}`)) return;
+    setDeletingKey(key);
+    try {
+      const { logged } = await deleteRequests([request], 'manual');
+      setReallocationRequests((requests) => requests.filter((item) => requestKey(item) !== key));
+      setRequestsMessage(`Deleted ${label}.${logged ? '' : ' The deletion log could not be saved, so Orderdesk will not list it as deleted.'}`);
+    } catch (error) {
+      console.error('Error deleting reallocation request:', error);
+      setRequestsMessage('Error deleting the request. Please try again.');
+    } finally {
+      setDeletingKey('');
+    }
+  };
+
+  // Customer name of a request: every row shows it in a box that can be typed in. The saved name is kept on the request
+  // (customer + customerEdit) and is picked up by the Planning Orderdesk, which makes it the order's customer.
+  const clearCustomerDraft = (key) => setCustomerDrafts((drafts) => {
+    const next = { ...drafts };
+    delete next[key];
+    return next;
+  });
+
+  const handleCustomerSave = async (request) => {
+    const key = requestKey(request);
+    if (customerDrafts[key] === undefined) return;
+    const name = cleanName(customerDrafts[key]);
+    const previous = cleanName(request.customer);
+    if (!name) {
+      setRequestsMessage('Error: the customer name cannot be empty.');
+      return;
+    }
+    if (name === customerOf(request)) {
+      clearCustomerDraft(key);
+      return;
+    }
+    setSavingCustomerKey(key);
+    try {
+      const customerEdit = { name, previous, at: getMelbourneTime(), atIso: new Date().toISOString() };
+      await update(ref(database, `reallocation/${request.chassisNumber}/${request.id}`), { customer: name, customerEdit });
+      setReallocationRequests((requests) => requests.map((item) => (requestKey(item) === key ? { ...item, customer: name, customerEdit } : item)));
+      clearCustomerDraft(key);
+      setRequestsMessage(`Customer of ${request.chassisNumber} changed to "${name}". Orderdesk picks it up within about 10 minutes.`);
+    } catch (error) {
+      console.error('Error saving customer name:', error);
+      setRequestsMessage('Error saving the customer name. Please try again.');
+    } finally {
+      setSavingCustomerKey('');
     }
   };
 
@@ -1239,6 +1370,15 @@ const repetitionBadgeStyles = {
           </div>
         </div>
         
+        {requestsMessage && (
+          <div className={`mb-3 flex items-start justify-between gap-3 rounded px-3 py-2 text-sm ${
+            requestsMessage.includes('Error') ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'
+          }`}>
+            <span>{requestsMessage}</span>
+            <button type="button" onClick={() => setRequestsMessage('')} className="text-xs font-medium underline">Dismiss</button>
+          </div>
+        )}
+
         {filteredRequests.length === 0 ? (
           <div className="text-center text-gray-500 py-4">
             No {showFilter === 'all' ? '' : showFilter} reallocation requests
@@ -1267,7 +1407,10 @@ const repetitionBadgeStyles = {
                     Submit Time
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
-                    Issue
+                    Customer
+                  </th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
+                    Delete
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
                     Action
@@ -1278,6 +1421,10 @@ const repetitionBadgeStyles = {
                 {paginatedRequests.map((request) => {
                   const chassisCount = chassisRequestCounts[(request.chassisNumber || '').toLowerCase()] || 0;
                   const rowBgColor = 'white';
+                  const rowKey = requestKey(request);
+                  const customerName = customerOf(request);
+                  const customerValue = customerDrafts[rowKey] ?? customerName;
+                  const customerDirty = customerDrafts[rowKey] !== undefined && cleanName(customerDrafts[rowKey]) !== customerName;
                   return (
                     <tr key={request.id || `${request.chassisNumber}-${request.submitTime}`} style={{ backgroundColor: rowBgColor }}>
                       <td className="px-4 py-2 text-sm text-black font-bold">
@@ -1312,34 +1459,67 @@ const repetitionBadgeStyles = {
                       </td>
                       <td className="px-4 py-2 text-sm text-gray-500">{request.signedPlansReceived || 'N/A'}</td>
                       <td className="px-4 py-2 text-sm text-gray-500">{request.submitTime}</td>
-                      <td className="px-4 py-2 text-sm text-gray-500">
-                        {request.issue ? (
-                          <div className="text-xs">
-                            <div className={`px-2 py-1 rounded text-white text-center ${
-                              request.issue.type === 'SAP Issue' ? 'bg-red-500' :
-                              request.issue.type === 'Invoice Issue' ? 'bg-orange-500' :
-                              request.issue.type === 'Dispatched Status Issue' ? 'bg-blue-500' : 'bg-gray-500'
-                            }`}>
-                              {request.issue.type}
-                            </div>
-                            <div className="text-gray-400 mt-1">{request.issue.timestamp}</div>
-                          </div>
-                        ) : (
-                          <select
-                            onChange={(e) => {
-                              if (e.target.value) {
-                                handleIssueUpdate(request.chassisNumber, e.target.value, request.id);
-                                e.target.value = '';
-                              }
+                      <td className="px-4 py-2 text-sm text-gray-700">
+                        <form
+                          className="flex items-center gap-1"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (customerDirty) handleCustomerSave(request);
+                          }}
+                        >
+                          <input
+                            value={customerValue}
+                            maxLength={120}
+                            placeholder="Customer name"
+                            title={request.customerEdit
+                              ? `Changed ${request.customerEdit.at || ''}${request.customerEdit.previous ? ` (was "${request.customerEdit.previous}")` : ''}`
+                              : 'Type to change the customer name. The new name is also sent to the Planning Orderdesk.'}
+                            onChange={(e) => setCustomerDrafts((drafts) => ({ ...drafts, [rowKey]: e.target.value }))}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') clearCustomerDraft(rowKey);
                             }}
-                            className="text-xs border border-gray-300 rounded px-1 py-1"
+                            className={`w-44 rounded border px-2 py-1 text-xs text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-400 ${
+                              customerDirty ? 'border-amber-400 bg-amber-50' : request.customerEdit ? 'border-blue-300 bg-blue-50' : 'border-gray-300 bg-white'
+                            }`}
+                            aria-label={`Customer of ${request.chassisNumber}`}
+                          />
+                          {customerDirty && (
+                            <button
+                              type="submit"
+                              disabled={savingCustomerKey === rowKey}
+                              className="rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                            >
+                              {savingCustomerKey === rowKey ? 'Saving…' : 'Save'}
+                            </button>
+                          )}
+                        </form>
+                      </td>
+                      <td className="px-4 py-2 text-sm text-gray-500">
+                        <div className="flex items-center gap-2">
+                          {request.issue && (
+                            <div
+                              className="text-xs"
+                              title={request.issue.type === DISPATCH_ISSUE ? "Not deleted automatically: this is still the van's current reallocation. Delete it by hand if it is wrong." : undefined}
+                            >
+                              <div className={`px-2 py-1 rounded text-white text-center ${
+                                request.issue.type === 'SAP Issue' ? 'bg-red-500' :
+                                request.issue.type === 'Invoice Issue' ? 'bg-orange-500' :
+                                request.issue.type === DISPATCH_ISSUE ? 'bg-blue-500' : 'bg-gray-500'
+                              }`}>
+                                {request.issue.type}
+                              </div>
+                              <div className="text-gray-400 mt-1">{request.issue.timestamp}</div>
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRequest(request)}
+                            disabled={deletingKey === rowKey}
+                            className="rounded border border-red-300 bg-white px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-600 hover:text-white disabled:opacity-50"
                           >
-                            <option value="">Select Issue</option>
-                            <option value="SAP Issue">SAP Issue</option>
-                            <option value="Invoice Issue">Invoice Issue</option>
-                            <option value="Dispatched Status Issue">Dispatched Status Issue</option>
-                          </select>
-                        )}
+                            {deletingKey === rowKey ? 'Deleting…' : 'Delete'}
+                          </button>
+                        </div>
                       </td>
                       <td className="px-4 py-2 text-sm text-gray-500">
                         {request.status !== 'completed' ? (
